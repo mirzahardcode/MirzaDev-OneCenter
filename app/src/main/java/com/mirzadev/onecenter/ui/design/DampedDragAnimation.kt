@@ -53,6 +53,7 @@ class DampedDragAnimation(
         private set
 
     private var animJob: Job? = null
+    private val pressAnim = Animatable(0f)
 
     val modifier: Modifier
         get() = Modifier.inspectDragGestures(
@@ -121,8 +122,7 @@ class DampedDragAnimation(
     }
 
     private suspend fun animatePress(targetPress: Float) {
-        val anim = Animatable(pressProgress)
-        anim.animateTo(
+        pressAnim.animateTo(
             targetValue = targetPress,
             animationSpec = spring(
                 dampingRatio = Spring.DampingRatioNoBouncy,
@@ -130,8 +130,8 @@ class DampedDragAnimation(
             )
         ) {
             this@DampedDragAnimation.pressProgress = this.value
-            this@DampedDragAnimation.scaleX = lerp(initialScale, pressedScale, pressProgress)
-            this@DampedDragAnimation.scaleY = lerp(initialScale, pressedScale, pressProgress)
+            this@DampedDragAnimation.scaleX = lerp(initialScale, pressedScale, this.value)
+            this@DampedDragAnimation.scaleY = lerp(initialScale, pressedScale, this.value)
         }
     }
 }

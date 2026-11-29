@@ -1,13 +1,10 @@
 package com.mirzadev.onecenter.ui.navigation
 
 import android.os.Build
-import android.util.Log
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -44,8 +41,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -65,17 +60,7 @@ import com.mirzadev.onecenter.ui.design.GlassTokens
 import com.mirzadev.onecenter.ui.design.LocalGlassMode
 import com.mirzadev.onecenter.ui.design.glassSurface
 import com.mirzadev.onecenter.ui.design.liquidBackdrop
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlin.math.roundToInt
-
-private data class NavDebugSnapshot(
-    val position: Float,
-    val pillValue: Float,
-    val targetValue: Float,
-    val lastIndex: Int,
-    val isDragging: Boolean
-)
 
 data class NavItem(
     val label: String,
@@ -126,9 +111,6 @@ fun GlassNavigationBar(
         if (count > 0 && rowWidthPx > 0f) (rowWidthPx - gapPx * (count - 1)) / count else 0f
     val stepPx = tabWidthPx + gapPx
 
-    // Test 1: Log composition & stepPx
-    Log.d("Pill", "GlassNavigationBar composed, glass=$useGlassPill stepPx=$stepPx")
-
     val animationScope = rememberCoroutineScope()
     var dragTarget by remember { mutableFloatStateOf(selectedIndex.toFloat()) }
     val latestStepPx by rememberUpdatedState(stepPx)
@@ -146,32 +128,15 @@ fun GlassNavigationBar(
             pressedScale = 1.08f,
             onDragStarted = {
                 dragTarget = targetValue
-                // TODO remove
-                Log.d(
-                    "NavDbg",
-                    "onDragStarted dragTarget=$dragTarget " +
-                        "target=${dragTarget.roundToInt().coerceIn(0, lastIndex)}"
-                )
             },
             onDragStopped = {
                 val target = dragTarget.roundToInt().coerceIn(0, lastIndex)
                 snapTo(target.toFloat())
-                // TODO remove
-                Log.d(
-                    "NavDbg",
-                    "onDragStopped dragTarget=$dragTarget target=$target"
-                )
                 if (target != latestSelectedIndex) latestOnSelect(target)
             },
             onDragCancel = {
-                val target = dragTarget.roundToInt().coerceIn(0, lastIndex)
                 val pagerPosition = latestPosition()
                 snapTo(pagerPosition)
-                // TODO remove
-                Log.d(
-                    "NavDbg",
-                    "onDragCancel dragTarget=$dragTarget target=$target snap=$pagerPosition"
-                )
             },
             onDrag = { _, dragAmount ->
                 val step = latestStepPx
@@ -179,37 +144,9 @@ fun GlassNavigationBar(
                     dragTarget = (dragTarget + dragAmount.x / step)
                         .coerceIn(0f, lastIndex.toFloat())
                     updateValue(dragTarget)
-                    // TODO remove
-                    Log.d(
-                        "NavDbg",
-                        "onDrag dx=${dragAmount.x} value=$value targetValue=$targetValue"
-                    )
-                    Log.d("Pill", "drag=${dragAmount.x} target=$dragTarget")
                 }
             }
         )
-    }
-
-    // TODO remove: quantize animation values to 0.1 to keep diagnostic logs readable.
-    LaunchedEffect(pill, lastIndex) {
-        snapshotFlow {
-            NavDebugSnapshot(
-                position = (latestPosition() * 10f).roundToInt() / 10f,
-                pillValue = (pill.value * 10f).roundToInt() / 10f,
-                targetValue = (pill.targetValue * 10f).roundToInt() / 10f,
-                lastIndex = lastIndex,
-                isDragging = pill.isDragging
-            )
-        }
-            .distinctUntilChanged()
-            .collectLatest { state ->
-                Log.d(
-                    "NavDbg",
-                    "position=${state.position} pill.value=${state.pillValue} " +
-                        "pill.targetValue=${state.targetValue} lastIndex=${state.lastIndex} " +
-                        "pill.isDragging=${state.isDragging}"
-                )
-            }
     }
 
     // Pager owns its animation; the pill snaps to the pager's current position.
@@ -221,7 +158,7 @@ fun GlassNavigationBar(
         }
     }
 
-    val activeIndex by remember {
+    val activeIndex by remember(pill) {
         derivedStateOf { pill.value.roundToInt().coerceIn(0, lastIndex) }
     }
 
@@ -237,13 +174,6 @@ fun GlassNavigationBar(
                 horizontal = NavBarMetrics.OuterHorizontal,
                 vertical = NavBarMetrics.OuterVertical
             )
-            // Test 2: Bar touch spy
-            .pointerInput(Unit) {
-                awaitEachGesture {
-                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                    Log.d("Pill", "BAR got touch")
-                }
-            }
     ) {
         Box(
             modifier = Modifier
@@ -276,8 +206,6 @@ fun GlassNavigationBar(
                             item = item,
                             selected = activeIndex == index,
                             onClick = {
-                                // TODO remove
-                                Log.d("NavDbg", "onSelect index=$index source=tabTap")
                                 latestOnSelect(index)
                             },
                             modifier = Modifier.weight(1f)
@@ -323,13 +251,6 @@ private fun PlainPill(
             .offset { IntOffset((pill.value * stepPx).roundToInt(), 0) }
             .width(widthDp)
             .fillMaxHeight()
-            // Test 3: Pill touch spy
-            .pointerInput(Unit) {
-                awaitEachGesture {
-                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                    Log.d("Pill", "PILL box got touch")
-                }
-            }
             .then(pill.modifier)
             .graphicsLayer {
                 scaleX = pill.scaleX
@@ -360,13 +281,6 @@ private fun GlassPill(
             .offset { IntOffset((pill.value * stepPx).roundToInt(), 0) }
             .width(widthDp)
             .fillMaxHeight()
-            // Test 3: Pill touch spy
-            .pointerInput(Unit) {
-                awaitEachGesture {
-                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                    Log.d("Pill", "PILL box got touch")
-                }
-            }
             .then(pill.modifier)
             .drawBackdrop(
                 backdrop = backdrop,
