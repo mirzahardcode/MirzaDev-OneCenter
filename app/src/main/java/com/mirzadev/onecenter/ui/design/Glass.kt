@@ -26,9 +26,14 @@ enum class GlassMode {
 
 val LocalGlassMode = staticCompositionLocalOf { GlassMode.OFF }
 
+@Composable
+@ReadOnlyComposable
+fun isGlassActive(): Boolean = LocalGlassMode.current != GlassMode.OFF
+
 /**
  * Centralized Liquid Glass design system.
  *
+ * These tokens are reserved for glass mode.
  * All translucent surfaces use this file so the visual language can evolve
  * without touching individual screens.
  */
