@@ -17,6 +17,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mirzadev.onecenter.ui.design.GlassTokens
+import com.mirzadev.onecenter.ui.design.isGlassActive
+import com.mirzadev.onecenter.ui.theme.AppSpacing
 import java.util.Locale
 
 /**
@@ -69,7 +71,11 @@ fun ScreenHeader(
             .fillMaxWidth()
             .padding(horizontal = GlassTokens.ScreenGutter)
     ) {
-        Spacer(Modifier.height(ScreenHeaderDefaults.TopSpace))
+        Spacer(
+            Modifier.height(
+                if (isGlassActive()) ScreenHeaderDefaults.TopSpace else AppSpacing.l
+            )
+        )
 
         Row(verticalAlignment = Alignment.Top) {
 
