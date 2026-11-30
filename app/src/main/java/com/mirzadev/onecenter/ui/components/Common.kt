@@ -1,5 +1,6 @@
 package com.mirzadev.onecenter.ui.components
 
+import android.content.res.Configuration
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -30,23 +31,108 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.mirzadev.onecenter.ui.design.GlassMode
 import com.mirzadev.onecenter.ui.design.GlassTokens
+import com.mirzadev.onecenter.ui.design.LocalGlassMode
 import com.mirzadev.onecenter.ui.design.glassBorderColor
 import com.mirzadev.onecenter.ui.design.glassSurfaceColor
+import com.mirzadev.onecenter.ui.design.isGlassActive
+import com.mirzadev.onecenter.ui.theme.AppSpacing
+import com.mirzadev.onecenter.ui.theme.MirzaDevCenterTheme
+
+enum class AppCardVariant {
+    Filled,
+    Outlined
+}
 
 /**
- * Translucent card. Every card in the app is this one, so the future Liquid
- * Glass change lands in a single place.
- *
- * Elevation stays at zero on purpose: drop shadows fight translucency, and the
- * hairline border already separates the card from the background.
+ * Mode-aware card. Glass modes retain the existing translucent card; OFF uses
+ * a Material 3 surface with a filled or outlined treatment.
+ */
+@Composable
+fun AppCard(
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+    contentPadding: PaddingValues = PaddingValues(AppSpacing.l),
+    variant: AppCardVariant = AppCardVariant.Filled,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    if (isGlassActive()) {
+        val shape = RoundedCornerShape(GlassTokens.RadiusCard)
+        val surface = glassSurfaceColor()
+        val border = BorderStroke(1.dp, glassBorderColor())
+
+        if (onClick != null) {
+            Surface(
+                onClick = onClick,
+                modifier = modifier,
+                shape = shape,
+                color = surface,
+                border = border,
+                tonalElevation = 0.dp,
+                shadowElevation = 0.dp
+            ) {
+                Column(modifier = Modifier.padding(contentPadding), content = content)
+            }
+        } else {
+            Surface(
+                modifier = modifier,
+                shape = shape,
+                color = surface,
+                border = border,
+                tonalElevation = 0.dp,
+                shadowElevation = 0.dp
+            ) {
+                Column(modifier = Modifier.padding(contentPadding), content = content)
+            }
+        }
+    } else {
+        val colorScheme = MaterialTheme.colorScheme
+        val shape = MaterialTheme.shapes.large
+        val border = if (variant == AppCardVariant.Outlined) {
+            BorderStroke(1.dp, colorScheme.outlineVariant)
+        } else {
+            null
+        }
+
+        if (onClick != null) {
+            Surface(
+                onClick = onClick,
+                modifier = modifier,
+                shape = shape,
+                color = colorScheme.surfaceContainerHigh,
+                border = border,
+                tonalElevation = 0.dp,
+                shadowElevation = 0.dp
+            ) {
+                Column(modifier = Modifier.padding(contentPadding), content = content)
+            }
+        } else {
+            Surface(
+                modifier = modifier,
+                shape = shape,
+                color = colorScheme.surfaceContainerHigh,
+                border = border,
+                tonalElevation = 0.dp,
+                shadowElevation = 0.dp
+            ) {
+                Column(modifier = Modifier.padding(contentPadding), content = content)
+            }
+        }
+    }
+}
+
+/**
+ * Compatibility wrapper for existing callers. Prefer [AppCard] for new code.
  */
 @Composable
 fun GlassCard(
@@ -55,34 +141,12 @@ fun GlassCard(
     contentPadding: PaddingValues = PaddingValues(GlassTokens.SpaceL),
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val shape = RoundedCornerShape(GlassTokens.RadiusCard)
-    val surface = glassSurfaceColor()
-    val border = BorderStroke(1.dp, glassBorderColor())
-
-    if (onClick != null) {
-        Surface(
-            onClick = onClick,
-            modifier = modifier,
-            shape = shape,
-            color = surface,
-            border = border,
-            tonalElevation = 0.dp,
-            shadowElevation = 0.dp
-        ) {
-            Column(modifier = Modifier.padding(contentPadding), content = content)
-        }
-    } else {
-        Surface(
-            modifier = modifier,
-            shape = shape,
-            color = surface,
-            border = border,
-            tonalElevation = 0.dp,
-            shadowElevation = 0.dp
-        ) {
-            Column(modifier = Modifier.padding(contentPadding), content = content)
-        }
-    }
+    AppCard(
+        modifier = modifier,
+        onClick = onClick,
+        contentPadding = contentPadding,
+        content = content
+    )
 }
 
 /**
@@ -218,21 +282,41 @@ fun IconBadge(
     modifier: Modifier = Modifier,
     size: Dp = 40.dp,
     iconSize: Dp = 20.dp,
-    tint: Color = MaterialTheme.colorScheme.primary
+    tint: Color? = null,
+    containerColor: Color? = null,
+    contentColor: Color? = null
 ) {
+    val glassActive = isGlassActive()
+    val colorScheme = MaterialTheme.colorScheme
+    val iconTint = if (glassActive) {
+        tint ?: colorScheme.primary
+    } else {
+        contentColor ?: tint ?: colorScheme.onPrimaryContainer
+    }
+    val badgeColor = if (glassActive) {
+        iconTint.copy(alpha = 0.12f)
+    } else {
+        containerColor ?: colorScheme.primaryContainer
+    }
+    val shape = if (glassActive) {
+        RoundedCornerShape(GlassTokens.RadiusSmall)
+    } else {
+        MaterialTheme.shapes.small
+    }
+
     Box(
         modifier = modifier
             .size(size)
             .background(
-                color = tint.copy(alpha = 0.12f),
-                shape = RoundedCornerShape(GlassTokens.RadiusSmall)
+                color = badgeColor,
+                shape = shape
             ),
         contentAlignment = Alignment.Center
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = tint,
+            tint = iconTint,
             modifier = Modifier.size(iconSize)
         )
     }
@@ -246,6 +330,9 @@ fun EmptyState(
     subtitle: String,
     modifier: Modifier = Modifier
 ) {
+    val glassActive = isGlassActive()
+    val colorScheme = MaterialTheme.colorScheme
+
     GlassCard(
         modifier = modifier.fillMaxWidth(),
         contentPadding = PaddingValues(GlassTokens.SpaceXl)
@@ -256,7 +343,17 @@ fun EmptyState(
         ) {
             IconBadge(
                 icon = icon,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                tint = colorScheme.onSurfaceVariant,
+                containerColor = if (glassActive) {
+                    null
+                } else {
+                    colorScheme.surfaceContainerHighest
+                },
+                contentColor = if (glassActive) {
+                    null
+                } else {
+                    colorScheme.onSurfaceVariant
+                }
             )
             Spacer(Modifier.height(GlassTokens.SpaceM))
             Text(
@@ -287,5 +384,54 @@ fun LoadingBlock(modifier: Modifier = Modifier) {
             strokeWidth = 2.dp,
             color = MaterialTheme.colorScheme.primary
         )
+    }
+}
+
+@Preview(name = "Light - M3", uiMode = Configuration.UI_MODE_NIGHT_NO, showBackground = true)
+@Composable
+private fun SharedComponentsLightM3Preview() {
+    SharedComponentsPreview(darkTheme = false, glassMode = GlassMode.OFF)
+}
+
+@Preview(name = "Dark - M3", uiMode = Configuration.UI_MODE_NIGHT_YES, showBackground = true)
+@Composable
+private fun SharedComponentsDarkM3Preview() {
+    SharedComponentsPreview(darkTheme = true, glassMode = GlassMode.OFF)
+}
+
+@Preview(name = "Light - Glass", uiMode = Configuration.UI_MODE_NIGHT_NO, showBackground = true)
+@Composable
+private fun SharedComponentsLightGlassPreview() {
+    SharedComponentsPreview(darkTheme = false, glassMode = GlassMode.FROSTED)
+}
+
+@Preview(name = "Dark - Glass", uiMode = Configuration.UI_MODE_NIGHT_YES, showBackground = true)
+@Composable
+private fun SharedComponentsDarkGlassPreview() {
+    SharedComponentsPreview(darkTheme = true, glassMode = GlassMode.FROSTED)
+}
+
+@Composable
+private fun SharedComponentsPreview(darkTheme: Boolean, glassMode: GlassMode) {
+    MirzaDevCenterTheme(darkTheme = darkTheme) {
+        CompositionLocalProvider(LocalGlassMode provides glassMode) {
+            Column(
+                modifier = Modifier.padding(AppSpacing.l),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.m)
+            ) {
+                AppCard(onClick = {}) {
+                    Text("Filled card")
+                }
+                AppCard(variant = AppCardVariant.Outlined) {
+                    Text("Outlined card")
+                }
+                IconBadge(icon = Icons.Default.Refresh)
+                EmptyState(
+                    icon = Icons.Default.Refresh,
+                    title = "Belum ada data",
+                    subtitle = "Data akan muncul di sini."
+                )
+            }
+        }
     }
 }
