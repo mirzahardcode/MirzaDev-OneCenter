@@ -1,5 +1,6 @@
 package com.mirzadev.onecenter
 
+import android.graphics.Color as AndroidColor
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -18,22 +19,28 @@ import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.mirzadev.onecenter.data.PrefsCache
 import com.mirzadev.onecenter.state.AppState
 import com.mirzadev.onecenter.state.rememberAppState
 import com.mirzadev.onecenter.ui.design.AppBackground
+import com.mirzadev.onecenter.ui.design.GlassMode
 import com.mirzadev.onecenter.ui.design.LocalGlassMode
+import com.mirzadev.onecenter.ui.design.isGlassActive
 import com.mirzadev.onecenter.ui.navigation.GlassNavigationBar
 import com.mirzadev.onecenter.ui.navigation.NavBarMetrics
 import com.mirzadev.onecenter.ui.navigation.NavItem
@@ -53,8 +60,13 @@ class MainActivity : ComponentActivity() {
 
         // Window configuration for a clean immersive look
         WindowCompat.setDecorFitsSystemWindows(window, false)
+        val initialGlassMode = PrefsCache.getGlassMode(this)
         WindowInsetsControllerCompat(window, window.decorView).apply {
-            hide(WindowInsetsCompat.Type.statusBars())
+            if (initialGlassMode == GlassMode.OFF) {
+                show(WindowInsetsCompat.Type.statusBars())
+            } else {
+                hide(WindowInsetsCompat.Type.statusBars())
+            }
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
 
@@ -93,6 +105,26 @@ fun MirzaDevCenter(
     appState: AppState,
     modifier: Modifier = Modifier
 ) {
+    val view = LocalView.current
+    val lightStatusBar = MaterialTheme.colorScheme.background.luminance() > 0.5f
+    val glassActive = isGlassActive()
+
+    LaunchedEffect(glassActive, lightStatusBar) {
+        val window = (view.context as? ComponentActivity)?.window
+            ?: return@LaunchedEffect
+        val controller = WindowInsetsControllerCompat(window, view)
+
+        window.statusBarColor = AndroidColor.TRANSPARENT
+        if (glassActive) {
+            controller.hide(WindowInsetsCompat.Type.statusBars())
+        } else {
+            controller.show(WindowInsetsCompat.Type.statusBars())
+            controller.isAppearanceLightStatusBars = lightStatusBar
+        }
+        controller.systemBarsBehavior =
+            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+    }
+
     val navItems = remember {
         listOf(
             NavItem("Utama", Icons.Default.Home),
